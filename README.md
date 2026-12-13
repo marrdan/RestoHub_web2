@@ -86,5 +86,6 @@ Claude (Anthropic) was used during this assignment:
 - to explain the assignment requirements and how the Node.js `http`, `fs` and `path` modules work;
 - to help write the first version of `server.js`, the HTML pages and this README;
 - to test the routes and status codes (200, 404, 405, 500).
+- writing readme
 
 After that I edited the pages and the stylesheet myself (texts, colors, navigation). All code was reviewed, tested and understood by me, and I can explain every part of the project.
