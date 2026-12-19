@@ -4,10 +4,13 @@
 
 Many small restaurants still take reservations by phone and pass orders to the kitchen on paper. This leads to double-booked tables, lost orders and long waiting times. RestoHub is meant to solve this.
 
-This is **Assignment 1 (Server-Side Programming Fundamentals with Node.js)**: a website served by a Node.js server built only with the built-in `http`, `fs` and `path` modules. Express is not used.
+This is **Assignment 2 (Web Application Architecture with Express)**: the website from Assignment 1 rewritten with **Express.js**. Manual routing with the `http` module is no longer used. The project is organized into routes, controllers and middleware (MVC-style).
 
 ## Team Members
-Umirbek Mardan | IT-2506 | Individual work: server and routes (`server.js`), HTML pages, styles, README |
+
+| Name | Group | Contribution |
+|------|-------|--------------|
+| Umirbek Mardan | IT-2506 | Individual work: Express server (`app.js`), routes, controllers, logger middleware, contact form and saving messages, HTML pages, styles, README |
 
 GitHub: [github.com/marrdan](https://github.com/marrdan)
 
@@ -25,35 +28,51 @@ GitHub: [github.com/marrdan](https://github.com/marrdan)
 ```
 project-root/
 ├── public/
-│   └── style.css      # shared stylesheet for all pages
+│   └── style.css               # shared stylesheet (served by express.static)
 ├── views/
-│   ├── index.html     # home page
-│   ├── about.html     # about page
-│   ├── contact.html   # contact page
-│   └── 404.html       # page for unknown routes
-├── server.js          # Node.js server
+│   ├── index.html              # home page
+│   ├── about.html              # about page
+│   ├── contact.html            # contact page with the form
+│   └── 404.html                # page for unknown routes
+├── routes/
+│   ├── pageRoutes.js           # /, /about, /search, /item/:id
+│   └── contactRoutes.js        # GET and POST /contact
+├── controllers/
+│   ├── pageController.js       # handlers for pages, search, item, 404
+│   └── contactController.js    # contact form: validation and saving
+├── middleware/
+│   └── logger.js               # logs HTTP method + URL
+├── utils/
+│   └── renderPage.js           # builds HTML for dynamic pages, escapes user input
+├── data/
+│   └── messages.json           # saved contact messages
+├── app.js                      # app setup: middleware, routes, 404
 ├── package.json
 └── README.md
 ```
 
 ## Installation and Running
 
-Requirements: [Node.js](https://nodejs.org/) installed. No packages need to be installed (`npm install` is not required), because the project uses only built-in Node.js modules.
+Requirements: [Node.js](https://nodejs.org/) installed.
 
 1. Open a terminal in the project folder.
-2. Start the server:
+2. Install dependencies (Express):
+   ```
+   npm install
+   ```
+3. Start the server:
    ```
    npm start
    ```
    or
    ```
-   node server.js
+   node app.js
    ```
-3. Open http://localhost:3000 in your browser.
+4. Open http://localhost:3000 in your browser.
 
 To use a different port, set the `PORT` environment variable, for example in PowerShell:
 ```
-$env:PORT=3001; node server.js
+$env:PORT=3001; node app.js
 ```
 
 Stop the server with `Ctrl + C`.
@@ -62,30 +81,45 @@ Stop the server with `Ctrl + C`.
 
 | Method | Route | Description | Status |
 |--------|-------|-------------|--------|
-| GET | `/` | Home page: project name, description, team, planned features | 200 |
+| GET | `/` | Home page | 200 |
 | GET | `/about` | Short information about the team and project | 200 |
-| GET | `/contact` | Contact information (email, GitHub link) | 200 |
-| GET | `/style.css` | Shared stylesheet | 200 |
-| GET | any other route | 404 page | 404 |
-| any other method | any route | "Method Not Allowed" | 405 |
+| GET | `/contact` | Contact page with a form (name, email, message) | 200 |
+| POST | `/contact` | Handles the form: validates and saves to `data/messages.json` | 200 / 400 |
+| GET | `/search?q=...` | Shows the value of query parameter `q` | 200 / 400 if `q` is missing |
+| GET | `/item/:id` | Shows the value of route parameter `id` | 200 |
+| GET | `/style.css` | Shared stylesheet (static file) | 200 |
+| any | any other route | 404 page | 404 |
 
-If a page or stylesheet file cannot be read, the server responds with status **500**.
+## Middleware
+
+- `logger` (custom, `middleware/logger.js`) – prints the HTTP method and URL of every request, e.g. `GET /about`.
+- `express.static('public')` – serves static files such as `style.css`.
+- `express.urlencoded({ extended: true })` – parses form data into `req.body`.
+- 404 handler – added last with `app.use()`, catches all unknown routes.
 
 ## How It Works
 
-- The server is created with `http.createServer`.
-- Every request is logged to the console as method + URL, for example `GET /about`.
-- The query string is ignored when matching routes, so `/about?x=1` also opens the about page.
-- HTML and CSS files are read with `fs.readFile`, and file paths are built with `path.join(__dirname, ...)`.
-- Each response has the correct `Content-Type`: `text/html` for pages and `text/css` for the stylesheet.
-- All pages share the same navigation menu and the same stylesheet.
+- `app.js` only sets up the app: middleware, routers and the 404 handler.
+- Routes are defined with `express.Router()` in `routes/` and exported with `module.exports`.
+- Handler functions are in `controllers/`. Static pages are sent with `res.sendFile(path.join(__dirname, '..', 'views', ...))`.
+- `/search` reads `req.query.q`, `/item/:id` reads `req.params.id`, `POST /contact` reads `req.body`.
+- **Validation:** if `name`, `email` or `message` is empty, or `q` is missing, the server responds with status **400** and an error page.
+- **Saving:** each valid message is added to the array in `data/messages.json` (the file is read first, the new message is pushed, and the whole array is written back), so earlier messages are not lost.
+- User input is escaped before it is put into HTML, so it is shown as text.
+- All pages share the same navigation menu (Home, About, Contact) and the same stylesheet.
+
+## Testing
+
+- Open `/search?q=pizza` → shows "pizza"; open `/search` → 400.
+- Open `/item/42` → shows "42".
+- Submit the contact form with all fields → thank-you page, message appears in `data/messages.json`.
+- Submit with an empty field (or send a POST in Postman without `name`) → 400.
+- Open `/abc` → 404 page.
 
 ## Use of AI Tools
 
-Claude (Anthropic) was used during this assignment:
-- to explain the assignment requirements and how the Node.js `http`, `fs` and `path` modules work;
-- to help write the first version of `server.js`, the HTML pages and this README;
-- to test the routes and status codes (200, 404, 405, 500).
-- writing readme
+Claude (Anthropic) was used during this project:
+- Assignment 1: to explain the requirements and how the `http`, `fs` and `path` modules work, to help write the first version of the server, pages and README, and to test routes and status codes.
+- Assignment 2: to help rewrite the server with Express, split it into routes, controllers and middleware, add the contact form with validation and saving to JSON, and update this README.
 
-After that I edited the pages and the stylesheet myself (texts, colors, navigation). All code was reviewed, tested and understood by me, and I can explain every part of the project.
+All code was reviewed, tested and understood by me, and I can explain every part of the project.
